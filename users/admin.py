@@ -1,7 +1,6 @@
 from django.contrib import admin
 from .models import CustomUser, Blog, Like, Comment
 
-# Register your models here
 
 @admin.register(CustomUser)
 class CustomUserAdmin(admin.ModelAdmin):
@@ -12,23 +11,31 @@ class CustomUserAdmin(admin.ModelAdmin):
         'email',
         'role',
         'is_active',
-        'is_staff'
+        'is_staff',
+        'is_superuser',
+    )
+
+    list_display_links = ('id', 'username')
+
+    fields = (
+        'username',
+        'email',
+        'role',
+        'is_active',
+        'is_staff',
+        'is_superuser',
     )
 
     list_filter = ('role', 'is_active')
-    search_fields = ('username', 'email')
+    search_fields = ('id', 'username', 'email')
 
 
 @admin.register(Blog)
 class BlogAdmin(admin.ModelAdmin):
 
     list_display = (
-        'id',
-        'title',
-        'user',
-        'slug',
-        'created_at',
-        'updated_at'
+        'id', 'title', 'user', 'slug',
+        'created_at', 'updated_at'
     )
 
     search_fields = ('title', 'description', 'slug')
@@ -38,13 +45,7 @@ class BlogAdmin(admin.ModelAdmin):
 @admin.register(Like)
 class LikeAdmin(admin.ModelAdmin):
 
-    list_display = (
-        'id',
-        'user',
-        'blog',
-        'created_at'
-    )
-
+    list_display = ('id', 'user', 'blog', 'created_at')
     search_fields = ('user__username', 'blog__title')
 
 
@@ -52,12 +53,8 @@ class LikeAdmin(admin.ModelAdmin):
 class CommentAdmin(admin.ModelAdmin):
 
     list_display = (
-        'id',
-        'user',
-        'blog',
-        'content',
-        'created_at',
-        'updated_at'
+        'id', 'user', 'blog', 'content',
+        'created_at', 'updated_at'
     )
 
     search_fields = ('content', 'user__username', 'blog__title')
