@@ -302,16 +302,43 @@ def blog_comment(request, pk):
             status=status.HTTP_200_OK
         )
         
+    
+    
+    
     elif request.method == 'DELETE':
-        comments = get_object_or_404(
-            Comment,
-            id = request.data.get('comment_id'),
-            blog = blog,
-            user = request.user
-        )
-        comment.delete()
+
+        # Admin: Delete anyone's comment
+        if request.user.role == 'admin':
+            comments = get_object_or_404(
+                Comment,
+                id=request.data.get('comment_id'),
+                blog=blog
+            )
+
+        # Author: Delete comments on own blog
+        elif request.user.role == 'author' and blog.user == request.user:
+            comments = get_object_or_404(
+                Comment,
+                id=request.data.get('comment_id'),
+                blog=blog
+            )
+
+        # Normal User: Delete own comment only
+        else:
+            comments = get_object_or_404(
+                Comment,
+                id=request.data.get('comment_id'),
+                blog=blog,
+                user=request.user
+            )
+
+        comments.delete()
+
         return Response(
-            {'message':'Comment Deleted Successfully.'},
+            {'message': 'Comment Deleted Successfully.'},
             status=status.HTTP_200_OK
         )
-        
+
+
+   
+
