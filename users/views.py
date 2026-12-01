@@ -181,20 +181,29 @@ def blog_detail(request, pk):
         serializer.save()
         return Response(serializer.data)
     
-    elif request.method == 'DELETE':
-      # new code
-        if request.user.role != 'admin':
-            return Response(
-                {'message':'Only Admin Can delete Blogs.'},
-                status=status.HTTP_403_FORBIDDEN
-            )
-            
-        blog.delete()
-        return Response(
-            {'message':'Blog Deleted Succesfully.'},
-            status=status.HTTP_204_NO_CONTENT
-        )
     
+    elif request.method == 'DELETE':
+
+    # Admin: Delete any blog
+      if request.user.role == 'admin':
+        pass
+
+    # Author: Delete own blog
+      elif request.user.role == 'author' and blog.user == request.user:
+        pass
+
+      else:
+        return Response(
+            {'message': 'You are not allowed to delete this blog.'},
+            status=status.HTTP_403_FORBIDDEN
+        )
+
+    blog.delete()
+
+    return Response(
+        {'message': 'Blog Deleted Successfully.'},
+        status=status.HTTP_200_OK
+    )
 #===================
 # Like Comment API
 #===================
@@ -285,11 +294,11 @@ def blog_comment(request, pk):
         )
     elif request.method == 'PATCH':
         comment = get_object_or_404(
-            Comment,
-            id=request.data.get('comment_id'),
-            blog = blog,
-            user=request.user     
-        )
+        Comment,
+        id=pk,  
+        blog=blog,
+        user=request.user
+)
         serializer = CommentSerializer(
             comment,
             data=request.data,

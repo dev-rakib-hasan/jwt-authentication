@@ -113,6 +113,7 @@ class CommentSerializer(serializers.ModelSerializer):
         read_only_fields=[
             'id',
             'username',
-            'created_at'
+            'created_at',
+            'updated_at'
         ]
         
