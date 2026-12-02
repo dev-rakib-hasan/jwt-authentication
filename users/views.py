@@ -1,34 +1,41 @@
+from jsonschema import ValidationError
 from rest_framework import status
-from .serializers import LoginResponseSerializer
+from .serializers import LoginResponseSerializer, ResetPasswordSerializer
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
+from rest_framework_simplejwt.views import TokenRefreshView
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.contrib.auth import authenticate
 from .models import(
+    OTP,
     Blog,
+    CustomUser,
     Like,
     Comment,
     
 )
+from django.contrib.auth.password_validation import validate_password
 from drf_spectacular.utils import (
     extend_schema,
     OpenApiRequest,
     OpenApiResponse
 )
-
+from .utils import send_otp_email
 from .serializers import(
     RegisterSerializer,
     LoginSerializer,
     BlogSerializer,
     LikeSerializer,
     CommentSerializer,
+    OTPSerializer,
+    
     
 )
 # Create your views here.
 @extend_schema(
-    tags=['Register'],
+    tags=['Authentication'],
     summary="Register a new user.",
     request=RegisterSerializer,
     responses=RegisterSerializer,
@@ -54,7 +61,7 @@ def register(request):
     )
     
 @extend_schema(
-    tags=['Login'],
+    tags=['Authentication'],
     summary="Log in a user.",
     request=LoginSerializer,
     responses={
@@ -349,5 +356,148 @@ def blog_comment(request, pk):
         )
 
 
-   
+@extend_schema(
+    tags=['Password Reset'],
+    request=OTPSerializer,
+    responses={200: {'description': 'OTP sent successfully.'}, 400: {'description': 'Invalid data.'}, 404: {'description': 'User not found.'}}
+)
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def send_otp(request):
 
+    serializer = OTPSerializer(data=request.data)
+
+    if serializer.is_valid():
+
+        email = serializer.validated_data['email']
+
+        user = CustomUser.objects.filter(email=email).first()
+
+        if user is None:
+            return Response(
+                {'message': 'User not found.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        try:
+            send_otp_email(user)
+
+        except Exception:
+            return Response(
+                {'message': 'Failed to send OTP email.'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+        return Response(
+            {'message': 'OTP sent successfully. Please check your email.'},
+            status=status.HTTP_200_OK
+        )
+
+    return Response(
+        serializer.errors,
+        status=status.HTTP_400_BAD_REQUEST
+    )
+
+
+
+@extend_schema(
+    tags=['Password Reset'],
+    request=ResetPasswordSerializer,
+    responses={200: {'description': 'Password reset successfully.'}, 400: {'description': 'Invalid data or OTP.'}, 404: {'description': 'User not found.'}}
+)
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def reset_password(request):
+    serializer = ResetPasswordSerializer(data=request.data)
+
+    if serializer.is_valid():
+        email = serializer.validated_data['email']
+        otp_code = serializer.validated_data['otp_code']
+        new_password = serializer.validated_data['new_password']
+
+        user = CustomUser.objects.filter(email=email).first()
+
+        if user is None:
+            return Response(
+                {'message': 'Invalid email or OTP.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        otp = OTP.objects.filter(
+            user=user,
+            is_used=False
+        ).order_by('-created_at').first()
+
+        if otp is None:
+            return Response(
+                {'message': 'OTP not found or already used.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if otp.attempts >= 5:
+            otp.is_used = True
+            otp.save()
+
+            return Response(
+                {'message': 'Maximum OTP attempts exceeded.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if otp.is_expired():
+            otp.is_used = True
+            otp.save()
+
+            return Response(
+                {'message': 'OTP has expired. Please request a new OTP.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if otp.otp_code != otp_code:
+            otp.attempts += 1
+
+            if otp.attempts >= 5:
+                otp.is_used = True
+
+            otp.save()
+
+            return Response(
+                {'message': 'Invalid OTP.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Password validation
+        try:
+            validate_password(new_password, user)
+        except ValidationError as error:
+            return Response(
+                {'message': error.messages},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Set new password
+        user.set_password(new_password)
+        user.save()
+
+        # Mark OTP as used
+        otp.is_used = True
+        otp.save()
+
+        return Response(
+            {'message': 'Password reset successfully.'},
+            status=status.HTTP_200_OK
+        )
+
+    return Response(
+        serializer.errors,
+        status=status.HTTP_400_BAD_REQUEST
+    )
+# refresh token view    
+@extend_schema(
+    tags=['Authentication'],
+    summary='Refresh Access Token',
+    description='Generate a new access token using a refresh token.'
+)
+
+@extend_schema(tags=['Authentication'])
+class RefreshTokenView(TokenRefreshView):
+    pass
