@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework_simplejwt.views import TokenRefreshView
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.contrib.auth import authenticate
+from .utils import send_otp_email
 from .models import(
     OTP,
     Blog,
@@ -22,7 +23,6 @@ from drf_spectacular.utils import (
     OpenApiRequest,
     OpenApiResponse
 )
-from .utils import send_otp_email
 from .serializers import(
     RegisterSerializer,
     LoginSerializer,
